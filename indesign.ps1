@@ -8,11 +8,12 @@
   .\indesign.ps1 preview -Doc "report.indd" -Page 12 -Out C:\temp\p12.png
   .\indesign.ps1 export-pdf -Doc "report.indd"
   .\indesign.ps1 run -Doc "report.indd" -Undo "Thicker lines" -Code "doc.pages.itemByName('3').allPageItems.length"
+  .\indesign.ps1 save -Doc "report.indd"      # backs the file up first, then saves
   .\indesign.ps1 crashes
 #>
 param(
   [Parameter(Position = 0, Mandatory = $true)]
-  [ValidateSet('status', 'links', 'overset', 'dump', 'preview', 'export-pdf', 'run', 'crashes')]
+  [ValidateSet('status', 'links', 'overset', 'dump', 'preview', 'export-pdf', 'run', 'save', 'crashes')]
   [string]$Command,
   [string]$Doc,                 # document name, e.g. "report.indd" (required when several are open)
   [string]$Page,                # page NAME as shown in the Pages panel
@@ -26,7 +27,8 @@ param(
   [int]$MaxChars = 200,         # dump: text truncation
   [switch]$All,                 # links: include healthy links
   [switch]$Overwrite,           # export-pdf: allow replacing an existing file
-  [int]$Minutes = 1440          # crashes: how far back to look
+  [int]$Minutes = 1440,         # crashes: how far back to look
+  [string]$BackupDir            # save: where the pre-save backup goes (default: Desktop\InDesign temp backups)
 )
 $ErrorActionPreference = 'Stop'
 
@@ -59,15 +61,34 @@ $args_json = $a | ConvertTo-Json -Compress
 
 $dir = Join-Path $PSScriptRoot 'jsx'
 $read = { param($n) [IO.File]::ReadAllText((Join-Path $dir $n), [Text.Encoding]::UTF8) }
-$script = "var ARGS = $args_json;`n" + (& $read 'common.jsx') + "`n" + (& $read "$Command.jsx")
+function Invoke-Jsx([string]$name, [hashtable]$extra = @{}) {
+  $h = $a.Clone(); foreach ($k in $extra.Keys) { $h[$k] = $extra[$k] }
+  $json = $h | ConvertTo-Json -Compress
+  $script = "var ARGS = $json;`n" + (& $read 'common.jsx') + "`n" + (& $read "$name.jsx")
+  $app.DoScript($script, 1246973031)   # 1246973031 = ScriptLanguage.JAVASCRIPT
+}
 
 try {
-  $app.DoScript($script, 1246973031)   # 1246973031 = ScriptLanguage.JAVASCRIPT
+  if ($Command -eq 'save') {
+    # Always back up before saving.
+    $info = (Invoke-Jsx 'save' @{ phase = 'info' }) | ConvertFrom-Json
+    if (-not $info.ok) { $info | ConvertTo-Json -Compress; exit 2 }
+    if (-not $info.result.saved) { '{"ok":false,"error":"document has never been saved: use Save As in InDesign first"}'; exit 2 }
+    if (-not $BackupDir) { $BackupDir = Join-Path ([Environment]::GetFolderPath('Desktop')) 'InDesign temp backups' }
+    New-Item -ItemType Directory -Force $BackupDir | Out-Null
+    $src = $info.result.path
+    $dst = Join-Path $BackupDir ('{0} - backup {1}{2}' -f [IO.Path]::GetFileNameWithoutExtension($src), (Get-Date -Format 'yyyyMMdd-HHmmss'), [IO.Path]::GetExtension($src))
+    Copy-Item -LiteralPath $src -Destination $dst
+    if ((Get-FileHash -LiteralPath $src).Hash -ne (Get-FileHash -LiteralPath $dst).Hash) { '{"ok":false,"error":"backup does not match the file, not saving"}'; exit 2 }
+    $res = (Invoke-Jsx 'save' @{ phase = 'save' }) | ConvertFrom-Json
+    $res | Add-Member -NotePropertyName backup -NotePropertyValue $dst -Force
+    $res | ConvertTo-Json -Compress -Depth 5
+  }
+  else { Invoke-Jsx $Command }
 }
 catch {
   $hr = '0x{0:X8}' -f $_.Exception.HResult
   $dead = -not (Get-Process -Name InDesign -ErrorAction SilentlyContinue)
-  $msg = ($_.Exception.Message -replace '[\r\n]+', ' ') -replace '"', "'"
-  "{`"ok`":false,`"error`":`"COM call failed ($hr): $msg`",`"indesignExited`":$($dead.ToString().ToLower())}"
+  @{ ok = $false; error = "COM call failed ($hr): $($_.Exception.Message)"; indesignExited = $dead } | ConvertTo-Json -Compress
   exit 2
 }

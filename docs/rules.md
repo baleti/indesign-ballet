@@ -3,9 +3,7 @@
 These exist because of real crashes (see [crashes.md](crashes.md)). The CLI enforces
 the ones it can; the rest are discipline for whoever is scripting.
 
-1. **Save first.** Before any edit, or anything heavy, make sure there is nothing
-   unsaved that you cannot afford to lose. Never save or close the user's documents
-   as a side effect.
+1. **Back up before saving.** Saving is fine, but only after a fresh backup: `indesign.ps1 save` copies the file aside and verifies it before saving. Before anything risky, make sure other open documents are saved too, because a crash takes down all of InDesign.
 2. **Dry-run on a copy.** Run a new or heavy script first on a hidden copy of the
    file (`app.open(copy, false)`), then on the real document.
 3. **Small calls.** One page or one job per call. Never read the text of a whole

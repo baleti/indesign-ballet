@@ -25,6 +25,7 @@ Run in the same Windows desktop session as InDesign (PowerShell 5.1 or later):
 | `preview -Page 12 -Out p12.png [-Dpi 90]` | export a page to PNG | no |
 | `export-pdf [-Preset ..] [-PageRange "1-4"] [-Out f.pdf]` | background PDF export, refuses to overwrite | writes a PDF only |
 | `run -Code "..."` / `run -File x.jsx [-Undo "name"]` | any ExtendScript, `doc` is the target document | yes |
+| `save [-BackupDir ..]` | back the file up (verified), then save in place | writes the file |
 | `crashes [-Minutes 1440]` | recent InDesign faults from the Windows log | no |
 
 All commands print JSON: `{"ok":true,"result":...}` or `{"ok":false,"error":...}`.
@@ -48,7 +49,7 @@ for example `powershell.exe -File indesign.ps1 status`.
 - Attaches only to a running instance; never launches InDesign.
 - Refuses to act on "the active document" when several are open.
 - Suppresses dialogs while it runs and restores your settings afterwards.
-- Never saves or closes your documents; PDF export never overwrites without `-Overwrite`.
+- Never saves or closes by itself. `save` always copies the file aside first, verifies the copy, then saves. PDF export never overwrites without `-Overwrite`.
 - Reports `indesignExited` if the COM call fails and the process is gone.
 
 ## What it can and cannot do
