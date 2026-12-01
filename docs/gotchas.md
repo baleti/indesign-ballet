@@ -21,3 +21,17 @@
 - **Page names are strings.** Use the name from the Pages panel, not an index.
 - **Status codes.** `LinkStatus` values are four-character codes as numbers; compare
   against the enum, not literals.
+- **`strokeWeight = 0` turns a stroke ON.** On a frame whose stroke colour is None, assigning
+  a weight of 0 switches a 1 pt black stroke back on. Set both together:
+  `r.properties = { strokeColor: noneSwatch, strokeWeight: 0 }`. `NothingEnum.NOTHING` is
+  rejected for colours; find the swatch named "None" in `doc.swatches`.
+- **Do not reset a placed frame's object style** (`appliedObjectStyle` / `clearObjectStyleOverrides`):
+  it resets the graphic's offset inside the frame. Create the frame with the right style from the start.
+- **Crop a placed PDF** by sizing the frame to the region and setting the graphic's own
+  `geometricBounds` to the whole sheet, offset so the region lands in the frame.
+- **Placed PDF at a drawing scale:** a 1:100 @ A1 sheet placed at 50 % reads 1:200 @ A3, so 1 m
+  is 5 mm. Useful for ruler-accurate overlays such as a ridge-height line.
+- **`find`/`change` text** on one frame's `texts[0].changeText()` keeps its formatting and is safer
+  than assigning `contents`.
+- **`Page.pageColor`** is the Pages-panel colour label (`UIColors.RED`).
+- **`Page.duplicate(LocationOptions.AFTER, page)`** copies a whole page within a document.
