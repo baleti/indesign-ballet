@@ -7,7 +7,10 @@ the ones it can; the rest are discipline for whoever is scripting.
 2. **Dry-run on a copy.** Run a new or heavy script first on a hidden copy of the
    file (`app.open(copy, false)`), then on the real document.
 3. **Small calls.** One page or one job per call. Never read the text of a whole
-   large document in one call; page by page, with a pause.
+   large document in one call; page by page, with a pause. Do not read text
+   `contents` on pages that carry large placed graphics; read geometry, labels and
+   layer names, which has been safe in every case so far (crashes.md, entries 1
+   and 2).
 4. **Name the document.** Never act on "the active document" when several are open
    (the CLI refuses without `-Doc`).
 5. **One undo step per edit** (`run -Undo "name"`), so a single Ctrl+Z reverts it.
@@ -19,3 +22,10 @@ the ones it can; the rest are discipline for whoever is scripting.
    responsive (`status`) before trying again. If it died, copy the recovery folder
    before relaunching, then log it in crashes.md.
 9. **Never launch InDesign implicitly.** Attach to a running instance only.
+10. **When a call times out, do not retry.** Check `Responding` and sample CPU
+    twice a few seconds apart. A busy core with no progress means the earlier
+    script is still running or stuck; more calls make it worse. Tell the user and
+    wait, instead of sending `status` in a loop.
+11. **Before killing a hung InDesign**, save what can be saved, then copy the
+    recovery folder aside. It is locked while the process lives, so copy it again
+    after the kill. Only kill when the user has agreed to it.

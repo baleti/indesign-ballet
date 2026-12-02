@@ -23,6 +23,7 @@ entry 1: it can also be the first sign of a document that is about to crash.
 | # | When | Version | Fault | Doing what | Cause |
 |---|---|---|---|---|---|
 | 1 | 2026-12-01 20:58 | InDesign 2026 (21.0.2.2) | access violation `0xc0000005` in `TEXT.RPLN` (the text engine) | script reading the text of every frame on all 50 pages, plus every link, in one call | unconfirmed, two hypotheses below |
+| 2 | 2026-12-02 ~07:30 | InDesign 2026 (21.0.2.2) | hang, not a crash: "Not Responding", one core pinned at 100%, no fault in the Windows log; killed by hand | script listing one page's items, reading `contents` of every text frame on it | suspected, not proven, see below |
 
 ### 1. 2026-12-01 20:58, text engine access violation
 
@@ -52,3 +53,38 @@ on a scratch copy (H1).
 made 12 seconds before the crash. The recovery folder was copied aside first.
 
 **Rules adopted because of it:** see [rules.md](rules.md).
+
+### 2. 2026-12-02, hang after a page-level text read
+
+**Sequence**
+1. The document had been recovered after entry 1 and worked normally: saves, a PDF
+   export and many small calls all succeeded.
+2. A script then looped over every item on one page and, for each text frame,
+   read `contents` (and `texts[0].fillColor`). The page carries several large
+   placed PDFs.
+3. The call returned nothing and timed out. Three further calls, including plain
+   `status`, timed out too. The window looked normal at first, later Windows
+   reported it as Not Responding. CPU stayed at one full core (8 s of CPU in 8 s)
+   and memory was normal (about 3.5 GB). The Windows log had no new fault.
+4. Waiting did not help. The process was force-killed. The recovery folder could
+   not be copied while the process was alive (files locked), so it was copied
+   again after the kill. The restart reopened the document with all edits.
+
+**What is known.** Everything before that script worked. A script that read only
+the graphic lines of the same page, run after the restart, finished instantly. So
+the lines are not the problem; the text-frame read is the odd one out.
+
+**What is not known.** Whether the text read is the cause. Other candidates:
+the user editing at the same moment (a modal or in-progress edit state can stall
+scripting), and the document being unhealthy after entry 1 (the recovered file
+was about 500 MB after its first save, against about 40 MB before).
+
+**Not tried.** Repeating the script on a copy to see if it reproduces. It was left
+alone on purpose, since a repeat can hang the live session again.
+
+**Note on diagnosis.** A hung InDesign looks like a live one: the process is
+present and the window may respond. Check `Responding` and sample CPU twice, a few
+seconds apart. A busy core with no progress means it is stuck inside a script, not
+waiting for you; do not pile more calls on it.
+
+**Rules adopted because of it:** see [rules.md](rules.md), items 3, 10 and 11.
